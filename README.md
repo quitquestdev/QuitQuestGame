@@ -13,6 +13,8 @@ A gamified quit-smoking app that turns your journey into a 16-bit RPG adventure.
 - **Health milestones:** real recovery milestones from 20 minutes to 15 years.
 - **Activity logging:** walks, exercise, meditation and water.
 - **World regrowth:** as the streak grows, moss creeps into the interface (can be turned off on the Hero tab).
+- **Safe saves:** progress is versioned and backed up on the device; old saves upgrade automatically.
+- **Comfort settings:** Reduced Effects, screen shake strength (Full, Gentle, Off), sound volume and haptics.
 
 ## Platforms and codebase
 
@@ -60,6 +62,7 @@ Every push to a branch also builds a **Vercel preview**. `/dev` works on preview
 | `npm run lint` | ESLint (`next/core-web-vitals`); `next build` runs it too |
 | `npm run typecheck` | TypeScript check (`tsc --noEmit`) |
 | `npm test` | Unit tests (Node's built-in runner) |
+| `npm run balance` | Print the battle balance table (every enemy, level and class) |
 | `npm run check` | All of the above in one go |
 | `npm run sprites:skins` | Rebuild the Premium knight skin packs |
 | `npm run sounds:placeholders` | Rebuild the placeholder sound effects |
@@ -131,7 +134,9 @@ lib/
   monetization/          Entitlements, product config, billing adapters
   ads/                   Ad placement rules and AdMob adapter
   premium/               Stats, savings, skins, story hook
-  fx/                    Sound and haptics
+  fx/                    Sound (buses, volume, variation) and haptics
+  save/                  Saved progress: versions, migrations, validation, backup
+  input/                 Battle input: key bindings and the early-press buffer
   account/               Data and account deletion
   sprites/               Sprite registry, React provider and idle preloading
 tests/                   Unit tests (npm test)
@@ -144,7 +149,7 @@ public/assets/sprites/   Sprite manifest and art, by category
 public/assets/skins/     Skin-pack manifests (dev-demo is an example)
 art-sources/             Unmodified sources of the placeholder art (not shipped)
 assets/brand/            Large icon and splash images for the native port
-scripts/                 Sprite, brand and release-check scripts
+scripts/                 Sprite, brand, balance and release-check scripts
 docs/                    Feature inventory, backlog, baseline screenshots
 CREDITS.md               Every third-party asset, author and licence
 ```
@@ -339,6 +344,28 @@ On the road:
 
 The layer widths come from `lib/journey/regions.js`. If you change region widths, rebuild the placeholders or redraw the layers to the new sizes. Each layer's `meta.speed` and `meta.pad` tell the renderer how to place it. Run `npm run release:check` afterwards: it lists any map art still tagged as placeholder and checks every frame's size.
 
+## Saved progress
+
+Everything the game remembers is one JSON document in the browser's local
+storage (`quitQuestData`), handled by `lib/save/saveGame.js`:
+
+- Every save carries an integer `version` (currently 2; saves from before
+  versioning count as 1).
+- Loading parses the save, refuses one written by a newer build, runs each
+  migration in order (`MIGRATIONS[1]` turns a v1 save into v2, and so on),
+  validates the result, and only then applies it.
+- Before each write the current save is copied to `quitQuestData.bak`, but
+  only if it still loads. If the main save cannot be read, the backup is
+  loaded and the player is told; the unreadable save is kept aside under
+  `quitQuestData.corrupt` instead of being overwritten.
+- Reset Progress and Delete My Data remove all three keys.
+
+**Changing what is saved:** bump `SAVE_VERSION`, add a pure migration from the
+previous version (fill new fields with defaults, rename, convert), and add a
+fixture save of the new version to `tests/fixtures/saves/`. Never delete a
+migration: every save of that version would be stranded. `npm test` loads
+every fixture through the chain.
+
 ## Battles
 
 A battle is a short (about one to three minutes) activity for riding out a
@@ -404,6 +431,27 @@ The old Attack is Strike. The old Special (a class strike charged by
 attacking) became Breathe, keeping its class names and multipliers. The
 never-used Defend and Potion actions became Delay and Sip.
 
+### Keyboard and early taps
+
+Abilities are named actions; `lib/input/battleInput.js` maps keys to them.
+The number keys choose abilities in ability-bar order (1 Strike, 2 Delay, 3
+Breathe, 4 Sip, 5 Distract). Bindings use the physical key position, so the
+number row works on AZERTY and QWERTZ too. A press or tap that lands up to
+300 ms before the player's turn opens is buffered and fires when it does,
+instead of being dropped; the buffer clears when a panel opens, the battle
+ends or the player leaves. The key number shows on each button only on
+devices with a mouse.
+
+### Feel and sound settings
+
+Screen shake has three strengths (Full, Gentle, Off); Gentle uses its own
+whole-pixel keyframes so the art never sits between pixels, and Reduced
+Effects turns shake off entirely. Sounds play into an sfx or ui bus under
+one master gain; the volume slider is squared before it becomes gain, so the
+change is spread across the slider. Hits get a small random pitch and level
+offset. Every sound file must peak at or below -1 dBFS (checked by
+`npm test`).
+
 ### Breathing input
 
 `lib/battle/breathInput.js` defines **BreathInput**: `start()`, `stop()`
@@ -425,7 +473,10 @@ prop. Every round offers Shorter, Skip and Stop.
 3. Add its sprite (`enemy_<id>` with idle, attack and hurt) through the art
    manifest, tagged placeholder until final, and credit it in CREDITS.
 4. Run `npm test`: the fight-length test checks every enemy is winnable in a
-   sensible number of turns at levels 1, 3 and 5.
+   sensible number of turns at levels 1, 3 and 5, and the balance test plays
+   every enemy at every level and class and checks the fight length against
+   the targets in `scripts/balance/simulate.js`. `npm run balance` prints the
+   whole table.
 
 ### The end of a battle
 
