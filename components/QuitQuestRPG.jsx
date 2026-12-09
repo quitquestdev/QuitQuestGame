@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Sprite from './Sprite';
 import SpriteBackground from './SpriteBackground';
 import Panel from './ui/Panel';
@@ -30,6 +30,7 @@ import { battleRewards } from '../lib/battle/rewards';
 import { devMockControls } from './premium/EntitlementProvider';
 import { env as qqEnv } from '../lib/monetization/env';
 import { deleteLocalData } from '../lib/account/deleteAccount';
+import { readSave, writeSave, captureSave, clearSave } from '../lib/save/saveGame';
 import { defaultRegistry } from '../lib/sprites/SpriteProvider';
 import { preloadSprites } from '../lib/sprites/preload';
 
@@ -525,65 +526,54 @@ const QuitQuestRPG = () => {
     if (ads && ads.setHardBlock) ads.setHardBlock(adsBlocked);
   }, [ads, adsBlocked]);
 
-  // Load data from localStorage on mount
+  // Load saved progress on mount (lib/save/saveGame.js: versioned, migrated,
+  // validated, with a backup). An unreadable save is kept aside before
+  // anything new is written. If the save was written by a newer build (or an
+  // unreadable one could not be kept aside), saving stays off for this
+  // session so nothing is overwritten. The player is told either way.
+  const [saveNotice, setSaveNotice] = useState(null); // null | 'backup' | 'newer' | 'corrupt' | 'quota'
+  const savingBlocked = useRef(false);
   useEffect(() => {
+    let storage = null;
     try {
-      const savedData = localStorage.getItem('quitQuestData');
-      if (savedData) {
-        const parsed = JSON.parse(savedData);
-
-        // Restore game state
-        if (parsed.gameState) {
-          setGameState(parsed.gameState);
-        }
-
-        // Restore user data
-        if (parsed.userData) {
-          setUserData(parsed.userData);
-        }
-
-        // Restore battle state if in battle. Battles saved before the battle
-        // engine existed are closed quietly (counters are kept).
-        if (parsed.battleState) {
-          const b = parsed.battleState;
-          setBattleState(b.engine && b.engine.v ? b : { ...b, inBattle: false, engine: null, result: null });
-        }
-
-        // Restore story progress
-        if (parsed.storyChapter !== undefined) {
-          setStoryChapter(parsed.storyChapter);
-        }
-        if (parsed.unlockedStoryDays) {
-          setUnlockedStoryDays(parsed.unlockedStoryDays);
-        }
-
-        devLog('Progress loaded from localStorage');
-      }
-    } catch (error) {
-      console.error('Failed to load data from localStorage:', error);
+      storage = window.localStorage;
+    } catch (e) {
+      storage = null;
     }
+    const loaded = readSave(storage);
+    if (loaded.status === 'newer' || ((loaded.status === 'corrupt' || loaded.status === 'backup') && !loaded.keptAside)) {
+      savingBlocked.current = true;
+    }
+    if (loaded.status !== 'ok' && loaded.status !== 'none') setSaveNotice(loaded.status);
+    const parsed = loaded.data;
+    if (!parsed) return;
+    if (parsed.gameState) setGameState(parsed.gameState);
+    if (parsed.userData) setUserData(parsed.userData);
+    if (parsed.battleState) setBattleState(parsed.battleState);
+    if (parsed.storyChapter !== undefined) setStoryChapter(parsed.storyChapter);
+    if (parsed.unlockedStoryDays) setUnlockedStoryDays(parsed.unlockedStoryDays);
+    devLog(`Progress loaded (${loaded.status})`);
   }, []); // Run only once on mount
 
-  // Save data to localStorage whenever it changes
+  // Autosave whenever progress changes.
   useEffect(() => {
+    if (savingBlocked.current) return;
     if (gameState === 'playing' && userData.heroName) {
+      let storage = null;
       try {
-        const dataToSave = {
-          gameState,
-          userData,
-          battleState,
-          storyChapter,
-          unlockedStoryDays,
-          lastSaved: new Date().toISOString()
-        };
-
-        localStorage.setItem('quitQuestData', JSON.stringify(dataToSave));
-        devLog('Progress auto-saved');
-      } catch (error) {
-        console.error('Failed to save data to localStorage:', error);
+        storage = window.localStorage;
+      } catch (e) {
+        storage = null;
+      }
+      const r = writeSave(storage, captureSave({ gameState, userData, battleState, storyChapter, unlockedStoryDays }));
+      if (r.ok) devLog('Progress auto-saved');
+      else {
+        console.error('Failed to save progress:', r.code);
+        if (r.code === 'quota') setSaveNotice('quota');
       }
     }
   }, [userData, gameState, battleState, storyChapter, unlockedStoryDays]);
+
 
 
   const calculateStats = () => {
@@ -1058,9 +1048,9 @@ const QuitQuestRPG = () => {
       setGameState('setup');
       setCurrentScreen('dashboard');
 
-      // Clear localStorage
-      localStorage.removeItem('quitQuestData');
-      devLog('Progress reset - localStorage cleared');
+      // Clear the save and its backup
+      clearSave(window.localStorage);
+      devLog('Progress reset - save cleared');
     }
   };
 
@@ -2279,8 +2269,28 @@ const QuitQuestRPG = () => {
     </GreeningProvider>
   );
 
+  // Shown when the save needed attention. Never during a battle (the battle
+  // screen has its own layout); it waits until the battle ends.
+  const SAVE_NOTICES = {
+    backup: 'Your latest save could not be read, so your previous save was loaded. A few minutes of progress may be missing.',
+    newer: 'This progress was saved by a newer version of Quit Quest. Reload the page to update. Nothing has been changed, and saving is paused until then.',
+    corrupt: 'Your saved progress could not be read, so the quest starts fresh. The unreadable save has been kept aside on this device.',
+    quota: 'This device is out of storage space for the game, so the last change was not saved. Freeing some browser storage will fix it.',
+  };
+  const saveNoticeBox = saveNotice && currentScreen !== 'battle' && !battleState.inBattle && (
+    <div className="relative z-30 max-w-lg mx-auto px-4 pt-3">
+      <Panel tone={saveNotice === 'backup' ? 'raised' : 'danger'} className="space-y-2" role="alert">
+        <p className="type-body text-bone" style={{ overflowWrap: 'anywhere' }}>{SAVE_NOTICES[saveNotice]}</p>
+        {saveNotice !== 'newer' && (
+          <Button size="sm" onClick={() => setSaveNotice(null)}>OK</Button>
+        )}
+      </Panel>
+    </div>
+  );
+
   return (
     <>
+      {saveNoticeBox}
       {gameState === 'setup' ? (
         <SetupScreen
           setupStep={setupStep}

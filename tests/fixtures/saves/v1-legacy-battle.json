@@ -1,0 +1,30 @@
+{
+  "gameState": "playing",
+  "userData": {
+    "heroName": "Rowan",
+    "quitDate": "2026-01-02",
+    "cigarettesPerDay": "15",
+    "pricePerPack": "11.4",
+    "achievements": ["first_day"],
+    "totalExperience": 340,
+    "avatarClass": "rogue",
+    "battlesWon": 3,
+    "cravingsDefeated": 4,
+    "storyProgress": [1, 3],
+    "activities": { "walks": 2 },
+    "currentStreak": 5,
+    "longestStreak": 5,
+    "settings": { "dailyReminders": false }
+  },
+  "battleState": {
+    "inBattle": true,
+    "currentEnemy": { "name": "Craving Imp" },
+    "playerHP": 80,
+    "enemyHP": 40,
+    "battlesWon": 3,
+    "perfectVictories": 1
+  },
+  "storyChapter": 1,
+  "unlockedStoryDays": [1, 3],
+  "lastSaved": "2026-01-07T09:00:00.000Z"
+}

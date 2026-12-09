@@ -1,0 +1,25 @@
+{
+  "version": 2,
+  "gameState": "playing",
+  "userData": {
+    "heroName": "Ash",
+    "quitDate": "2026-10-01",
+    "cigarettesPerDay": 20,
+    "pricePerPack": 12.5,
+    "achievements": [],
+    "totalExperience": 1200,
+    "avatarClass": "mage",
+    "battlesWon": 9,
+    "cravingsDefeated": 11,
+    "storyProgress": [1, 3, 7],
+    "activities": { "walks": 0, "exercises": 0, "meditations": 0, "waterDrinks": 0, "breathingExercises": 4, "socialCalls": 0, "hobbies": 0, "healthyMeals": 0 },
+    "specialEvents": { "weekends": 0, "parties": 0, "stressfulDays": 0, "morningSkips": 0, "nightSkips": 0, "coffeeWithout": 0, "drivingWithout": 0, "holidays": 0 },
+    "currentStreak": 12,
+    "longestStreak": 12,
+    "settings": { "dailyReminders": true, "notificationsEnabled": true, "sound": true, "reducedEffects": false }
+  },
+  "battleState": { "inBattle": false, "engine": null, "result": null, "battlesWon": 9, "perfectVictories": 2 },
+  "storyChapter": 2,
+  "unlockedStoryDays": [1, 3, 7],
+  "lastSaved": "2026-12-01T18:30:00.000Z"
+}
