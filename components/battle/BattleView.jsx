@@ -32,6 +32,8 @@ import SupportPanel from './SupportPanel';
 import BattleResults from './BattleResults';
 import { useReducedEffects } from '../map/useJourneyMap';
 import { playerAct, enemyAct, available, isOver } from '../../lib/battle/engine';
+import { abilityKeyMap, abilityForKey, createActionBuffer } from '../../lib/input/battleInput';
+import { ABILITY_ORDER } from '../../lib/battle/data/abilities';
 import { ABILITIES } from '../../lib/battle/data/abilities';
 
 const INTENT_ICONS = { attack: 'icon_sword', heavy: 'icon_swords', charge: 'icon_lightning', heal: 'icon_heart', taunt: 'icon_taunt', stunned: 'icon_sparkle' };
@@ -45,6 +47,9 @@ const INTENT_HINTS = {
   taunt: 'Just talk. A free moment for you.',
   stunned: 'Stunned! It loses its next move.',
 };
+
+const ABILITY_KEYS = abilityKeyMap(ABILITY_ORDER);
+const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
 const ENEMY_BEAT_MS = 950; // pause before the enemy acts, so the player's move reads
 const RETURN_BEAT_MS = 650; // pause before the player's turn returns
@@ -115,6 +120,7 @@ export default function BattleView({ battle, onChange, onFinish, heroSpriteId, r
 
   /** Leave at any moment: cancels any pending enemy move. */
   const leave = () => {
+    if (buffer.current) buffer.current.clear();
     timers.current.forEach(clearTimeout);
     timers.current = [];
     const current = battleRef.current;
@@ -143,6 +149,42 @@ export default function BattleView({ battle, onChange, onFinish, heroSpriteId, r
 
   const avail = available(battle);
   const yourTurn = battle.phase === 'player' && !busy && !mode;
+  const over = isOver(battle);
+
+  // Input (lib/input/battleInput.js): the number keys choose abilities, and a
+  // press or tap that lands a beat before the player's turn opens is
+  // buffered and fires when it does, instead of being dropped.
+  const buffer = useRef(null);
+  if (!buffer.current) buffer.current = createActionBuffer();
+  const request = (id) => {
+    if (over || mode) return;
+    if (yourTurn) {
+      if (avail[id] && avail[id].ok) choose(id);
+      return;
+    }
+    buffer.current.press(id, nowMs());
+  };
+  const requestRef = useRef(request);
+  requestRef.current = request;
+  useEffect(() => {
+    if (over) return undefined;
+    const onKey = (e) => {
+      const id = abilityForKey(e, ABILITY_KEYS);
+      if (!id) return;
+      e.preventDefault();
+      requestRef.current(id);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [over]);
+  useEffect(() => {
+    if (!yourTurn) return;
+    const id = buffer.current.consume(nowMs());
+    if (id && avail[id] && avail[id].ok) choose(id);
+  }, [yourTurn]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (over || mode) buffer.current.clear();
+  }, [over, mode]);
   const intent = battle.intent || { type: 'attack', label: 'Attack', power: 0 };
   const hero = battle.hero;
   const enemy = battle.enemy;
@@ -232,7 +274,7 @@ export default function BattleView({ battle, onChange, onFinish, heroSpriteId, r
             <BreathingPanel heroClass={hero.cls} onDone={(score) => act({ type: 'breathe', score })} onCancel={() => setMode(null)} fx={fx} reducedEffects={reducedEffects} />
           )}
           {mode === 'delay' && <DelayHold seconds={ABILITIES.delay.holdSeconds} onDone={() => act({ type: 'delay' })} />}
-          {!mode && <AbilityBar available={avail} enabled={yourTurn} onChoose={choose} />}
+          {!mode && <AbilityBar available={avail} enabled={yourTurn} onChoose={choose} onEarly={request} />}
         </div>
       )}
 

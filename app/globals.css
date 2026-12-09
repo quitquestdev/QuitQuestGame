@@ -111,6 +111,9 @@
   .qq-ability.is-off { opacity: 0.45; }
   .qq-ability__name { display: block; margin-top: 2px; font-family: "Jersey 10", ui-monospace, monospace; font-size: 16px; letter-spacing: 0.04em; text-transform: uppercase; overflow-wrap: anywhere; }
   .qq-ability__badge { position: absolute; top: 2px; right: 3px; min-width: 18px; padding: 0 3px; font-family: "Jersey 10", ui-monospace, monospace; font-size: 15px; line-height: 18px; background: var(--c-moss600); color: var(--c-bone); }
+  /* Key number: only where there is a keyboard and mouse, so touch layouts stay clean */
+  .qq-ability__key { display: none; position: absolute; top: 2px; left: 4px; font-family: "Jersey 10", ui-monospace, monospace; font-size: 14px; line-height: 16px; color: var(--c-stone400); }
+  @media (hover: hover) and (pointer: fine) { .qq-ability__key { display: block; } }
   .qq-ability__badge.is-wait { background: var(--c-stone700); color: var(--c-stone400); }
 
   /* Distract tiles: a steady highlight, never a flash */
