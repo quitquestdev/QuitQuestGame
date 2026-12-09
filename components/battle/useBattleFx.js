@@ -20,12 +20,13 @@ function getShared() {
   return shared;
 }
 
-export default function useBattleFx({ sound = false, haptics = true } = {}) {
+export default function useBattleFx({ sound = false, volume = 1, haptics = true } = {}) {
   const s = getShared();
   useEffect(() => {
     s.sound.setEnabled(sound);
+    s.sound.setVolume(volume);
     s.haptics.setEnabled(haptics);
-  }, [s, sound, haptics]);
+  }, [s, sound, volume, haptics]);
 
   return useMemo(
     () => ({

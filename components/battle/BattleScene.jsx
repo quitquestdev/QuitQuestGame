@@ -25,7 +25,7 @@ function useReducedMotion() {
   return reduced;
 }
 
-export default function BattleScene({ scene, height = 200, scale = 2, drift = true, className = '', children }) {
+export default function BattleScene({ scene, height = 200, scale = 2, drift = true, className = '', style, children }) {
   const registry = useSpriteRegistry();
   const reduced = useReducedMotion();
   const [tick, setTick] = useState(0);
@@ -47,7 +47,7 @@ export default function BattleScene({ scene, height = 200, scale = 2, drift = tr
   }, [drift, reduced]);
 
   return (
-    <div className={`relative overflow-hidden ${className}`} style={{ height }}>
+    <div className={`relative overflow-hidden ${className}`} style={{ ...style, height }}>
       {layers.map((layer) => {
         const x = -Math.round(tick * (layer.meta.parallax || 0)) * scale;
         return (

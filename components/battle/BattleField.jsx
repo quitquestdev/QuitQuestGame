@@ -69,6 +69,7 @@ export default function BattleField({
   stunned = false,
   charging = false,
   reducedEffects = false,
+  shake: shakeSetting = 'full', // player setting: full | gentle | off
 }) {
   const wide = useWide();
   const heroScale = wide ? 3 : 2;
@@ -79,7 +80,7 @@ export default function BattleField({
   const [foe, setFoe] = useState({ anim: 'idle', key: 0, move: '' });
   const [numbers, setNumbers] = useState([]);
   const [particles, setParticles] = useState([]);
-  const [stage, setStage] = useState(''); // '' | 'qq-hitstop' | 'qq-shake' | 'qq-shake qq-shake--big'
+  const [stage, setStage] = useState(''); // '' | 'qq-hitstop' | 'qq-shake' plus a --big / --gentle / --gentle-big variant
   const [bubble, setBubble] = useState(null);
   const timers = useRef([]);
   const later = (fn, ms) => timers.current.push(setTimeout(fn, ms));
@@ -107,8 +108,9 @@ export default function BattleField({
   };
 
   const shake = (big) => {
-    if (reducedEffects) return;
-    setStage(big ? 'qq-shake qq-shake--big' : 'qq-shake');
+    if (reducedEffects || shakeSetting === 'off') return;
+    if (shakeSetting === 'gentle') setStage(big ? 'qq-shake qq-shake--gentle-big' : 'qq-shake qq-shake--gentle');
+    else setStage(big ? 'qq-shake qq-shake--big' : 'qq-shake');
     later(() => setStage(''), big ? 320 : 220);
   };
 

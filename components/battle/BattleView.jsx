@@ -54,7 +54,7 @@ const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Da
 const ENEMY_BEAT_MS = 950; // pause before the enemy acts, so the player's move reads
 const RETURN_BEAT_MS = 650; // pause before the player's turn returns
 
-export default function BattleView({ battle, onChange, onFinish, heroSpriteId, reducedEffects: reducedSetting = false, fx = null, result = null, onContinue, onRetry, onUrgeAgain }) {
+export default function BattleView({ battle, onChange, onFinish, heroSpriteId, reducedEffects: reducedSetting = false, shake = 'full', fx = null, result = null, onContinue, onRetry, onUrgeAgain }) {
   const reducedEffects = useReducedEffects(reducedSetting);
   const [mode, setMode] = useState(null); // null | 'delay' | 'breathe' | 'distract'
   const [help, setHelp] = useState(false);
@@ -239,6 +239,7 @@ export default function BattleView({ battle, onChange, onFinish, heroSpriteId, r
           charged={enemy.charged}
           stunned={enemy.stunned}
           reducedEffects={reducedEffects}
+          shake={shake}
         />
         {result && <OutcomeOverlay result={result} reducedEffects={reducedEffects} />}
         </div>

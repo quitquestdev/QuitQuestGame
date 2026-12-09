@@ -904,7 +904,9 @@ const QuitQuestRPG = () => {
   };
 
   // Sound and haptics follow the player's settings (Hero tab).
-  const battleFx = useBattleFx({ sound: userData.settings?.sound === true, haptics: userData.settings?.haptics !== false });
+  const shakeSetting = ['full', 'gentle', 'off'].includes(userData.settings?.shake) ? userData.settings.shake : 'full';
+  const soundVolume = typeof userData.settings?.soundVolume === 'number' ? userData.settings.soundVolume : 0.8;
+  const battleFx = useBattleFx({ sound: userData.settings?.sound === true, volume: soundVolume, haptics: userData.settings?.haptics !== false });
 
   const handleSetupSubmit = () => {
     const quitDate = new Date(setupForm.quitDate);
@@ -1870,6 +1872,7 @@ const QuitQuestRPG = () => {
           onFinish={finishBattle}
           heroSpriteId={`hero_${heroClass}`}
           reducedEffects={reducedEffectsOn}
+          shake={shakeSetting}
           fx={battleFx}
           result={r}
           onContinue={continueAfterBattle}
@@ -1994,6 +1997,9 @@ const QuitQuestRPG = () => {
 
   // Reduced Effects: calmer battles and world map (no shake, flashes, heavy particles or parallax).
   const reducedEffectsOn = userData.settings?.reducedEffects === true;
+
+  // Screen shake strength in battle (Reduced Effects always turns it off).
+  const setSetting = (key, value) => setUserData(prev => ({ ...prev, settings: { ...(prev.settings || {}), [key]: value } }));
   const toggleReducedEffects = () => {
     setUserData(prev => ({
       ...prev,
@@ -2121,6 +2127,18 @@ const QuitQuestRPG = () => {
         <Button selected={reducedEffectsOn} onClick={toggleReducedEffects}>
           {reducedEffectsOn ? 'Reduced Effects on' : 'Reduced Effects off'}
         </Button>
+        <div className="space-y-2" role="group" aria-labelledby="shake-label">
+          <p id="shake-label" className="type-body text-bone">
+            Screen shake in battle{reducedEffectsOn ? ' (off while Reduced Effects is on)' : ''}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {[['full', 'Full'], ['gentle', 'Gentle'], ['off', 'Off']].map(([id, label]) => (
+              <Button key={id} size="sm" selected={shakeSetting === id} disabled={reducedEffectsOn} onClick={() => setSetting('shake', id)}>
+                {label}
+              </Button>
+            ))}
+          </div>
+        </div>
       </Panel>
 
       <Panel className="space-y-3">
@@ -2136,6 +2154,26 @@ const QuitQuestRPG = () => {
             {userData.settings?.haptics !== false ? 'Haptics on' : 'Haptics off'}
           </Button>
         </div>
+        {userData.settings?.sound === true && (
+          <div className="space-y-1">
+            <label htmlFor="sound-volume" className="type-body text-bone block">
+              Volume: {Math.round(soundVolume * 100)}%
+            </label>
+            <input
+              id="sound-volume"
+              type="range"
+              min="0"
+              max="100"
+              step="10"
+              value={Math.round(soundVolume * 100)}
+              onChange={(e) => setSetting('soundVolume', Number(e.target.value) / 100)}
+              onPointerUp={() => battleFx.sound('tap')}
+              onKeyUp={() => battleFx.sound('tap')}
+              className="w-full max-w-xs"
+              style={{ accentColor: 'var(--c-brass400)' }}
+            />
+          </div>
+        )}
       </Panel>
 
       {/* Premium */}
