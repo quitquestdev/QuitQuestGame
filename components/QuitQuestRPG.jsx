@@ -31,6 +31,9 @@ import { devMockControls } from './premium/EntitlementProvider';
 import { env as qqEnv } from '../lib/monetization/env';
 import { deleteLocalData } from '../lib/account/deleteAccount';
 import { readSave, writeSave, captureSave, clearSave } from '../lib/save/saveGame';
+import useResearch from './research/useResearch';
+import ResearchScreen from './research/ResearchScreen';
+import { RESEARCH_COPY } from '../lib/research/copy';
 import { defaultRegistry } from '../lib/sprites/SpriteProvider';
 import { preloadSprites } from '../lib/sprites/preload';
 
@@ -882,7 +885,17 @@ const QuitQuestRPG = () => {
     const history = userData.history?.battles || [];
     const rewards = battleRewards(engine, history);
     const result = { outcome, rewards, enemyName: engine.enemy.name, enemyId: engine.enemy.id, tier: engine.tier, mode: engine.mode, seed: engine.turn };
-    const entry = { at: new Date().toISOString(), tier: engine.tier, result: outcome === 'victory' ? 'win' : outcome === 'defeat' ? 'loss' : 'fled', enemyId: engine.enemy.id };
+    const endedAt = new Date();
+    const entry = {
+      at: endedAt.toISOString(),
+      hour: endedAt.getHours(), // local hour, for time-of-day patterns
+      tier: engine.tier,
+      mode: engine.mode, // 'urge' = a real craving (Urge Mode), 'practice' otherwise
+      result: outcome === 'victory' ? 'win' : outcome === 'defeat' ? 'loss' : 'fled',
+      enemyId: engine.enemy.id,
+      turns: engine.turn,
+      tactics: { ...(engine.used || {}) },
+    };
     setBattleState(prev => ({
       ...prev,
       ...battleSnapshot(engine),
@@ -906,6 +919,9 @@ const QuitQuestRPG = () => {
   // Sound and haptics follow the player's settings (Hero tab).
   const shakeSetting = ['full', 'gentle', 'off'].includes(userData.settings?.shake) ? userData.settings.shake : 'full';
   const soundVolume = typeof userData.settings?.soundVolume === 'number' ? userData.settings.soundVolume : 0.8;
+  // Opt-in research programme (hidden where no research server exists).
+  const research = useResearch({ userData, active: gameState === 'playing' && !battleState.inBattle && currentScreen !== 'battle' });
+
   const battleFx = useBattleFx({ sound: userData.settings?.sound === true, volume: soundVolume, haptics: userData.settings?.haptics !== false });
 
   const handleSetupSubmit = () => {
@@ -2008,8 +2024,19 @@ const QuitQuestRPG = () => {
   };
 
   /** Delete my data: two steps, then everything this app saved is removed. */
-  const deleteMyData = () => {
+  const deleteMyData = async () => {
+    // Research data lives on the research server: ask for its deletion first.
+    // If that cannot happen now, only the random research ID is kept so the
+    // deletion is retried on the next launch.
+    const stillToDelete = await research.withdrawBeforeDelete();
     deleteLocalData(window.localStorage);
+    if (stillToDelete) {
+      try {
+        window.localStorage.setItem('qq.research', JSON.stringify({ status: 'out', pendingDelete: stillToDelete }));
+      } catch (e) {
+        /* nothing more can be done offline */
+      }
+    }
     defaultRegistry.setSkins([]);
     window.location.reload();
   };
@@ -2045,6 +2072,7 @@ const QuitQuestRPG = () => {
           <>
             <p className="type-body text-bone">
               This deletes your quit date, story progress, achievements, battle records and settings. Purchases are not affected: they belong to your App Store or Google Play account and can be restored.
+              {research.available && (research.sharing || research.consent.pendingDelete) ? ' If you take part in the research programme, your research data is deleted too.' : ''}
             </p>
             <div className="flex flex-wrap gap-2">
               <Button tone="rust" size="sm" onClick={() => { setDeleteText(''); setDeleteStep(2); }}>Continue</Button>
@@ -2194,6 +2222,18 @@ const QuitQuestRPG = () => {
         </div>
       </Panel>
 
+      {/* Opt-in research programme: only where a research server exists */}
+      {research.available && (
+        <Panel className="space-y-3">
+          <h3 className="type-subheading text-brass-300 flex flex-wrap items-center gap-2"><Sprite id="icon_scroll" scale={2} />Research (optional)</h3>
+          <p className="type-body text-bone">{RESEARCH_COPY.short}</p>
+          <p className="type-caption text-stone-400">
+            {research.needsReconsent ? RESEARCH_COPY.updated : research.sharing ? 'You are taking part.' : research.consent.status === 'out' ? 'You are not taking part.' : 'Not joined. Nothing is shared unless you join.'}
+          </p>
+          <Button size="sm" onClick={() => openScreen('research')}>{research.sharing ? 'Research settings' : 'Learn more'}</Button>
+        </Panel>
+      )}
+
       {/* Knight skins (Premium) */}
       <Panel className="space-y-3">
         <h3 className="type-subheading text-brass-300 flex flex-wrap items-center gap-2"><Sprite id="icon_helmet" scale={2} />Knight Armour</h3>
@@ -2301,6 +2341,7 @@ const QuitQuestRPG = () => {
           {currentScreen === 'profile' && ProfileScreen()}
           {currentScreen === 'stats' && RecordsScreen()}
           {currentScreen === 'premium' && <PremiumScreen onClose={() => setCurrentScreen(returnScreen)} />}
+          {currentScreen === 'research' && <ResearchScreen research={research} onClose={() => setCurrentScreen(returnScreen)} />}
           {currentScreen === 'credits' && <CreditsScreen onClose={() => setCurrentScreen('profile')} />}
         </main>
       </div>

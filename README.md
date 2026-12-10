@@ -14,6 +14,7 @@ A gamified quit-smoking app that turns your journey into a 16-bit RPG adventure.
 - **Activity logging:** walks, exercise, meditation and water.
 - **World regrowth:** as the streak grows, moss creeps into the interface (can be turned off on the Hero tab).
 - **Safe saves:** progress is versioned and backed up on the device; old saves upgrade automatically.
+- **Research (optional):** players can choose to share a de-identified summary for quit-smoking research (opens with the mobile apps; see [docs/RESEARCH.md](docs/RESEARCH.md)).
 - **Comfort settings:** Reduced Effects, screen shake strength (Full, Gentle, Off), sound volume and haptics.
 
 ## Platforms and codebase
@@ -137,6 +138,7 @@ lib/
   fx/                    Sound (buses, volume, variation) and haptics
   save/                  Saved progress: versions, migrations, validation, backup
   input/                 Battle input: key bindings and the early-press buffer
+  research/              Opt-in research programme: consent, summary, uploader
   account/               Data and account deletion
   sprites/               Sprite registry, React provider and idle preloading
 tests/                   Unit tests (npm test)

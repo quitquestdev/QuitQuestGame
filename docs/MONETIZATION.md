@@ -245,6 +245,7 @@ current documentation when you fill in the forms:
 | Firebase Auth | Email address (or provider ID), user ID | Account | Yes |
 | Firestore | Quit date, cigarettes per day, pack price, progress, battle log, settings. **Smoking habits are health-related data** | App functionality | Yes |
 | RevenueCat | App user ID (Firebase uid), purchase history, device and OS info, IP address | Purchases | Yes |
+| Research server (opt-in only) | De-identified summary: bands and counts under a random research ID (see docs/RESEARCH.md) | Health research; may be licensed to research organisations | No (random ID, no account link) |
 | Google Mobile Ads (AdMob) | Device advertising ID (IDFA only with ATT permission; AAID on Android), IP address (coarse location), ad interactions, diagnostics | Advertising (non-personalized without consent) | Per Google's disclosures |
 
 Store declarations this requires:
