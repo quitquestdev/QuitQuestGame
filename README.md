@@ -508,8 +508,10 @@ both from production bundles.
 
 ## Premium and ads
 
-The core game is free forever. **Premium** is one optional, one-time purchase
-(advanced stats, savings projections, three knight skins, no ads), sold only
+The core game is free forever. **Premium** (advanced stats, savings
+projections, three knight skins, no ads) comes two ways: a monthly
+subscription (intended price USD 3 a month) or a one-time purchase (intended
+price USD 20). Both unlock the same `premium` entitlement and are sold only
 through the App Store and Google Play via RevenueCat. Full details:
 [docs/MONETIZATION.md](docs/MONETIZATION.md).
 
@@ -518,11 +520,17 @@ through the App Store and Google Play via RevenueCat. Full details:
   and never touch a billing SDK. The store logic is in
   `lib/monetization/entitlements.js` with swappable adapters (RevenueCat for
   the mobile apps, "unavailable" for the web, a dev-only mock). Product and
-  entitlement IDs are in `lib/monetization/config.js`; a future subscription
-  maps to the same `premium` entitlement with no screen changes.
+  entitlement IDs are in `lib/monetization/config.js`: `qq_premium_monthly`
+  and `qq_premium_lifetime`, both mapped to `premium`.
+- **Subscription rules:** the Premium screen shows the store's localized
+  price and period, that the plan renews automatically, how to cancel, and
+  Terms and Privacy links, next to the Subscribe button. Subscribers see
+  their renewal or end date and a Manage subscription link to their store.
 - **Offline and failures:** entitlements are cached on the device and
-  refreshed on launch and foreground; a failed check never removes Premium,
-  and players never see raw errors.
+  refreshed on launch and foreground; a failed check never removes a one-time
+  purchase, and players never see raw errors. A cached subscription keeps
+  Premium on offline until three days after its expiry date, then waits for
+  the store to confirm the renewal.
 - **Ads (mobile only):** one banner on the dashboard, Records and world map
   screens only. There are no ads in battles, craving flows, onboarding, the
   Premium screen, the first session, or for Premium players. Interstitials
@@ -536,7 +544,8 @@ through the App Store and Google Play via RevenueCat. Full details:
 - **Testing:** `npm test` covers the entitlement states, the RevenueCat
   adapter, the ad rules and consent order. On local dev and Vercel previews,
   the Hero tab's **Developer tools** switch a pretend store between locked,
-  unlocked, pending, failing and offline. It is compiled out of production
+  unlocked (one-time), subscribed, cancelled (subscription running out),
+  pending, failing and offline. It is compiled out of production
   builds. Sandbox testing for both stores is described in
   docs/MONETIZATION.md.
 - **Settings (Hero tab):** Premium and Restore Purchases, knight armour, Help

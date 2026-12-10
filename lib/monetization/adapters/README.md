@@ -17,13 +17,14 @@ adapter. Only the store imports an adapter, and no screen imports one.
   unavailableReason?: string,      // e.g. 'web', when available is false
   configure(userId|null): Promise, // set up the SDK; userId is the account ID
   getEntitlements(): Promise<Info>,
-  getProducts(productIds): Promise<[{ id, priceString, title }]>, // localized store prices
+  getProducts(productIds): Promise<[{ id, priceString, title, period? }]>, // localized store prices; period e.g. 'P1M' for subscriptions
   purchase(productId): Promise<Info>,
   restore(): Promise<Info>,
   onUpdate?(listener(Info)): void, // purchases that complete later, refunds
 }
 
-Info = { active: { [entitlementId]: { productId, since } }, products?: [productId] }
+Info = { active: { [entitlementId]: { productId, since, expires?, willRenew? } }, products?: [productId] }
+// expires: ISO date for a subscription's current period, null or absent for one-time purchases
 ```
 
 Adapters throw errors whose `code` is one of `PURCHASE_ERRORS` in

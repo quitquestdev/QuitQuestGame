@@ -16,7 +16,7 @@
  */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { createEntitlementStore, storageCache, memoryCache } from '../../lib/monetization/entitlements';
-import { ENTITLEMENTS, PAYWALL_PRODUCTS, PURCHASE_MESSAGES } from '../../lib/monetization/config';
+import { ENTITLEMENTS, PAYWALL_PRODUCTS, PRODUCT_KINDS, PURCHASE_MESSAGES } from '../../lib/monetization/config';
 import { createPlatformAdapter } from '../../lib/monetization/platformAdapter';
 
 const EntitlementContext = createContext(null);
@@ -80,6 +80,8 @@ export function EntitlementProvider({ userId = null, children }) {
     () => ({
       ready: state.status === 'ready',
       isPremium: !!state.entitlements[ENTITLEMENTS.PREMIUM],
+      // How Premium is held: { productId, kind: 'subscription' | 'one_time', expires, willRenew } or null.
+      premiumPlan: planOf(state.entitlements[ENTITLEMENTS.PREMIUM]),
       hasEntitlement,
       purchasesAvailable: state.available,
       unavailableReason: state.unavailableReason,
@@ -106,9 +108,16 @@ export function useEntitlements() {
   return useContext(EntitlementContext) || LOCKED;
 }
 
+function planOf(e) {
+  if (!e) return null;
+  const k = PRODUCT_KINDS[e.productId];
+  return { productId: e.productId || null, kind: k ? k.kind : e.expires ? 'subscription' : 'one_time', expires: e.expires || null, willRenew: e.willRenew === undefined ? null : e.willRenew };
+}
+
 const LOCKED = {
   ready: true,
   isPremium: false,
+  premiumPlan: null,
   hasEntitlement: () => false,
   purchasesAvailable: false,
   unavailableReason: 'no_provider',

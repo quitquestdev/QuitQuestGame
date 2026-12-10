@@ -2026,7 +2026,7 @@ const QuitQuestRPG = () => {
           <li>{qqEnv.legal.termsUrl ? <a className="qq-link" href={qqEnv.legal.termsUrl} target="_blank" rel="noopener noreferrer">Terms of Use</a> : <span className="text-stone-400">Terms of Use (coming soon)</span>}</li>
         </ul>
         <p className="type-caption text-stone-400">
-          Manage or cancel: Premium is a one-time purchase with nothing to cancel. Purchases are managed in your App Store or Google Play account settings.
+          Manage or cancel: the monthly Premium subscription is managed and cancelled in your App Store or Google Play account settings (Subscriptions). The one-time purchase has nothing to cancel.
         </p>
         <Button size="sm" onClick={() => { setCurrentScreen('credits'); if (typeof window !== 'undefined') window.scrollTo({ top: 0 }); }}>
           <Sprite id="icon_scroll" scale={1} />Credits
@@ -2081,7 +2081,7 @@ const QuitQuestRPG = () => {
         <h3 className="type-subheading text-stone-400">Developer tools (not in production builds)</h3>
         <p className="type-caption text-stone-400">Purchase mock: pretend store for testing Premium. Current: {current}.</p>
         <div className="flex flex-wrap gap-2">
-          {['off', 'locked', 'unlocked', 'pending', 'failing', 'offline', 'store_unavailable'].map((sc) => (
+          {['off', 'locked', 'unlocked', 'subscribed', 'cancelled', 'pending', 'failing', 'offline', 'store_unavailable'].map((sc) => (
             <Button key={sc} size="sm" selected={current === sc} onClick={() => choose(sc)}>{sc.replace('_', ' ')}</Button>
           ))}
         </div>
@@ -2182,7 +2182,7 @@ const QuitQuestRPG = () => {
         <p className="type-body text-bone">
           {isPremium
             ? 'Premium is unlocked: advanced stats, savings projections, knight skins and no ads. Thank you!'
-            : 'A one-time purchase for advanced stats, savings projections, knight skins and no ads. Everything else stays free.'}
+            : 'Monthly or one-time: advanced stats, savings projections, knight skins and no ads. Everything else stays free.'}
         </p>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" onClick={openPremium}>{isPremium ? 'About Premium' : 'See Premium'}</Button>

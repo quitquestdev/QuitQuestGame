@@ -258,3 +258,65 @@ test('RevenueCat: a missing API key means purchases are unavailable, not a crash
   assert.equal(store.getState().available, false);
   assert.equal(store.isPremium(), false);
 });
+
+// ---------------------------------------------------------------- Monthly subscription and one-time purchase
+
+const { PAYWALL_PRODUCTS, PRODUCT_KINDS, PRODUCT_ENTITLEMENTS, SUBSCRIPTION_OFFLINE_GRACE_MS } = require('../lib/monetization/config');
+const { stillValidOffline } = require('../lib/monetization/entitlements');
+const { infoFrom } = require('../lib/monetization/adapters/revenuecat');
+
+test('both plans are offered, monthly first, and both unlock the same Premium', () => {
+  assert.deepEqual([...PAYWALL_PRODUCTS], [PRODUCTS.PREMIUM_MONTHLY, PRODUCTS.PREMIUM_LIFETIME]);
+  assert.equal(PRODUCT_ENTITLEMENTS[PRODUCTS.PREMIUM_MONTHLY], ENTITLEMENTS.PREMIUM);
+  assert.equal(PRODUCT_ENTITLEMENTS[PRODUCTS.PREMIUM_LIFETIME], ENTITLEMENTS.PREMIUM);
+  assert.equal(PRODUCT_KINDS[PRODUCTS.PREMIUM_MONTHLY].kind, 'subscription');
+  assert.equal(PRODUCT_KINDS[PRODUCTS.PREMIUM_MONTHLY].period, 'P1M');
+  assert.equal(PRODUCT_KINDS[PRODUCTS.PREMIUM_LIFETIME].kind, 'one_time');
+});
+
+test('a subscription keeps its expiry and renewal state through the cache', async () => {
+  const cache = memoryCache();
+  const SUB = { active: { premium: { productId: PRODUCTS.PREMIUM_MONTHLY, since: '2027-04-01', expires: '2027-05-01T00:00:00Z', willRenew: true } } };
+  const store = createEntitlementStore({ adapter: fakeAdapter({ getEntitlements: SUB, getProducts: [] }), cache, now: () => Date.parse('2027-04-10') });
+  await store.init('uid-1');
+  const saved = cache.load('user:uid-1').entitlements.premium;
+  assert.equal(saved.expires, '2027-05-01T00:00:00Z');
+  assert.equal(saved.willRenew, true);
+});
+
+test('offline: a cached subscription keeps Premium through the grace period, then waits for the store', async () => {
+  const expires = '2027-05-01T00:00:00Z';
+  const seed = () => {
+    const cache = memoryCache();
+    cache.save('user:uid-1', { entitlements: { premium: { productId: PRODUCTS.PREMIUM_MONTHLY, since: null, expires, willRenew: true } } });
+    return cache;
+  };
+  const offline = () => fakeAdapter({ configure: undefined, getEntitlements: err(PURCHASE_ERRORS.NETWORK), getProducts: err(PURCHASE_ERRORS.NETWORK) });
+  const within = createEntitlementStore({ adapter: offline(), cache: seed(), now: () => Date.parse(expires) + SUBSCRIPTION_OFFLINE_GRACE_MS - 1000 });
+  await within.init('uid-1');
+  assert.equal(within.isPremium(), true);
+  const after = createEntitlementStore({ adapter: offline(), cache: seed(), now: () => Date.parse(expires) + SUBSCRIPTION_OFFLINE_GRACE_MS + 1000 });
+  await after.init('uid-1');
+  assert.equal(after.isPremium(), false);
+});
+
+test('offline: a one-time purchase never expires', () => {
+  assert.equal(stillValidOffline({ productId: PRODUCTS.PREMIUM_LIFETIME, expires: null }, Date.parse('2099-01-01')), true);
+});
+
+test('online: a lapsed subscription ends Premium as soon as the store says so', async () => {
+  const adapter = fakeAdapter({ getEntitlements: { active: { premium: { productId: PRODUCTS.PREMIUM_MONTHLY, expires: '2027-05-01T00:00:00Z' } } }, getProducts: [] });
+  const store = createEntitlementStore({ adapter, cache: memoryCache() });
+  await store.init('uid-1');
+  assert.equal(store.isPremium(), true);
+  adapter.script.getEntitlements = NONE;
+  await store.refresh();
+  assert.equal(store.isPremium(), false);
+});
+
+test('RevenueCat: expiry date, renewal state and subscription period are passed through', () => {
+  const info = infoFrom({ entitlements: { active: { premium: { productIdentifier: PRODUCTS.PREMIUM_MONTHLY, latestPurchaseDate: '2027-04-01', expirationDate: '2027-05-01T00:00:00Z', willRenew: false } } } });
+  assert.deepEqual(info.active.premium, { productId: PRODUCTS.PREMIUM_MONTHLY, since: '2027-04-01', expires: '2027-05-01T00:00:00Z', willRenew: false });
+  const lifetime = infoFrom({ entitlements: { active: { premium: { productIdentifier: PRODUCTS.PREMIUM_LIFETIME, latestPurchaseDate: '2027-04-01', expirationDate: null } } } });
+  assert.equal(lifetime.active.premium.expires, null);
+});

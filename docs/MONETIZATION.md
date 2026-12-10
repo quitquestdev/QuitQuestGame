@@ -1,8 +1,9 @@
 # Monetization: Premium, ads and store compliance
 
 Quit Quest is free. The quit tracker, craving battles, the 180-day story, the
-world map, health milestones and achievements are never gated. **Premium** is
-a single one-time, non-consumable purchase that adds:
+world map, health milestones and achievements are never gated. **Premium** comes
+as a monthly subscription or a one-time purchase (see Products and prices
+below); both add:
 
 - Advanced stats (Records screen)
 - Savings projections (Records screen)
@@ -37,7 +38,7 @@ Rules the code enforces:
   else. No screen imports RevenueCat, an adapter or a store SDK.
 - **One entitlement:** `premium` (`lib/monetization/config.js`).
 - **Product IDs live in one file:** `lib/monetization/config.js`
-  (`qq_premium_lifetime`).
+  (`qq_premium_monthly`, `qq_premium_lifetime`).
 - **Offline:** the last known entitlements are cached on the device, so
   Premium works offline and appears instantly on launch. The store refreshes
   them on launch and whenever the app returns to the foreground.
@@ -69,16 +70,41 @@ Gate a feature with `<PremiumGate title summary preview onOpenPremium>` from
 `components/premium/PremiumFeatures.jsx`: Premium players get the feature,
 everyone else a locked preview with sample data.
 
-### Adding a subscription later
+### Products and prices
 
-1. Create the subscription in App Store Connect and Google Play Console.
-2. In RevenueCat, attach it to the existing `premium` entitlement and add it
-   to the `default` offering.
-3. In `lib/monetization/config.js`, add its ID to `PRODUCTS` and
-   `PRODUCT_ENTITLEMENTS` (mapped to `ENTITLEMENTS.PREMIUM`), and to
-   `PAYWALL_PRODUCTS` if the Premium screen should offer it.
+Premium is sold two ways. Both grant the same `premium` entitlement:
 
-No feature screen changes: they all ask for the `premium` entitlement.
+| Product ID | Type | Intended price (USD) |
+|---|---|---|
+| `qq_premium_monthly` | Auto-renewable subscription, 1 month | 3 a month |
+| `qq_premium_lifetime` | Non-consumable (one-time) | 20 |
+
+Prices are set in App Store Connect and Google Play Console, never in code;
+the app shows the store's localized price. If a store does not offer exactly
+3.00 or 20.00, pick the nearest price point (for example 2.99 and 19.99).
+
+Store setup:
+
+1. **App Store Connect:** create a subscription group (for example "Premium")
+   with one subscription, `qq_premium_monthly`, duration 1 month. Create
+   `qq_premium_lifetime` as a non-consumable in-app purchase.
+2. **Google Play Console:** create subscription `qq_premium_monthly` with one
+   auto-renewing monthly base plan, and in-app product `qq_premium_lifetime`.
+3. **RevenueCat:** attach both products to the `premium` entitlement and add
+   both to the `default` offering.
+4. **Legal links:** set `NEXT_PUBLIC_QQ_TERMS_URL` and
+   `NEXT_PUBLIC_QQ_PRIVACY_POLICY_URL` (or the `EXPO_PUBLIC_` names). Apple
+   requires working Terms and Privacy links next to a subscription offer, and
+   the Premium screen shows them only when they are set.
+5. Free trials and introductory prices are not used. A monthly subscriber who
+   later buys the one-time product should cancel the subscription in their
+   store; the stores do not convert one into the other.
+
+Adding another product (for example a yearly plan): create it in both
+stores, attach it in RevenueCat, then add its ID to `PRODUCTS`,
+`PRODUCT_ENTITLEMENTS`, `PRODUCT_KINDS` and `PAYWALL_PRODUCTS` in
+`lib/monetization/config.js`. No feature screen changes: they all ask for the
+`premium` entitlement.
 
 ### Premium story content (hook only)
 
@@ -158,7 +184,9 @@ ad placement rules and consent order.
 
 1. **Local, no network: StoreKit configuration file.** In Xcode (File > New >
    File > StoreKit Configuration File), add a non-consumable product with ID
-   `qq_premium_lifetime` and a price. Select it in the scheme (Product > Scheme
+   `qq_premium_lifetime` and a price, and an auto-renewable subscription
+   `qq_premium_monthly` (1 month) in a subscription group. StoreKit testing
+   speeds up renewals, so expiry and cancellation can be tested in minutes. Select it in the scheme (Product > Scheme
    > Edit Scheme > Run > Options > StoreKit Configuration). Run a development
    build from Xcode; purchases, Ask to Buy (pending) and refunds can be
    simulated from Debug > StoreKit > Manage Transactions.
